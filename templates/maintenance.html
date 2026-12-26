@@ -40,7 +40,7 @@
           <h1 class="font-semibold text-lg">Tabel Komplain Anonim</h1>
           <p class="text-xs text-slate-500">Kerusakan maupun keluhan antar tetangga (anonim).</p>
         </div>
-        <form method="POST" action="{{ url_for('clear_resolved_complaints') }}">
+        <form method="POST" action="{{ url_for('owner.clear_resolved_complaints') }}">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           <button type="submit" class="px-3 py-2 rounded-xl text-xs font-medium bg-red-50 text-red-700 border border-red-200 hover:bg-red-100">
             Clear Komplain Selesai
@@ -72,7 +72,7 @@
               </td>
               <td class="py-2.5">
                 {% if c.status != 'resolved' %}
-                  <form method="POST" action="{{ url_for('resolve_complaint', complaint_id=c.id) }}">
+                  <form method="POST" action="{{ url_for('owner.resolve_complaint', complaint_id=c.id) }}">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     <button type="submit" class="px-2.5 py-1 rounded-lg bg-sky-600 text-white text-xs">Selesai</button>
                   </form>

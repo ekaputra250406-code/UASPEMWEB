@@ -54,7 +54,7 @@
             </td>
             <td class="py-2.5 flex items-center gap-2">
               {% if inv.status != 'paid' %}
-                <form method="POST" action="{{ url_for('verify_invoice', invoice_id=inv.id) }}">
+                <form method="POST" action="{{ url_for('owner.verify_invoice', invoice_id=inv.id) }}">
                   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                   <button type="submit" class="px-2.5 py-1 rounded-lg bg-sky-600 text-white text-xs">Verifikasi</button>
                 </form>

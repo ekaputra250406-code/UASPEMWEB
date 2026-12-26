@@ -20,27 +20,27 @@
 
       <nav class="space-y-1 text-sm">
         {% if role == 'tenant' %}
-          <a href="{{ url_for('tenant_dashboard') }}" class="block px-3 py-2 rounded-xl hover:bg-sky-50 hover:text-sky-700 font-medium">Ringkasan</a>
-          <a href="{{ url_for('tenant_rooms') }}" class="block px-3 py-2 rounded-xl hover:bg-sky-50 hover:text-sky-700 font-medium">Kamar (Read-only)</a>
-          <a href="{{ url_for('tenant_maintenance') }}" class="block px-3 py-2 rounded-xl hover:bg-sky-50 hover:text-sky-700 font-medium">Komplain Anonim</a>
-          <a href="{{ url_for('tenant_payments') }}" class="block px-3 py-2 rounded-xl hover:bg-sky-50 hover:text-sky-700 font-medium">Bayar & Bukti</a>
+          <a href="{{ url_for('tenant.dashboard') }}" class="block px-3 py-2 rounded-xl hover:bg-sky-50 hover:text-sky-700 font-medium">Ringkasan</a>
+          <a href="{{ url_for('tenant.rooms') }}" class="block px-3 py-2 rounded-xl hover:bg-sky-50 hover:text-sky-700 font-medium">Kamar (Read-only)</a>
+          <a href="{{ url_for('tenant.maintenance') }}" class="block px-3 py-2 rounded-xl hover:bg-sky-50 hover:text-sky-700 font-medium">Komplain Anonim</a>
+          <a href="{{ url_for('tenant.payments') }}" class="block px-3 py-2 rounded-xl hover:bg-sky-50 hover:text-sky-700 font-medium">Bayar & Bukti</a>
         {% else %}
-          <a href="{{ url_for('owner_dashboard') }}" class="block px-3 py-2 rounded-xl hover:bg-sky-50 hover:text-sky-700 font-medium">Dashboard</a>
-          <a href="{{ url_for('owner_rooms') }}" class="block px-3 py-2 rounded-xl hover:bg-sky-50 hover:text-sky-700 font-medium">Kamar & Kategori</a>
-          <a href="{{ url_for('owner_checkin') }}" class="block px-3 py-2 rounded-xl hover:bg-sky-50 hover:text-sky-700 font-medium">Check-in & Akun</a>
-          <a href="{{ url_for('owner_tenants') }}" class="block px-3 py-2 rounded-xl hover:bg-sky-50 hover:text-sky-700 font-medium">Daftar Penghuni</a>
-          <a href="{{ url_for('owner_maintenance') }}" class="flex items-center justify-between px-3 py-2 rounded-xl hover:bg-sky-50 hover:text-sky-700 font-medium">
+          <a href="{{ url_for('owner.dashboard') }}" class="block px-3 py-2 rounded-xl hover:bg-sky-50 hover:text-sky-700 font-medium">Dashboard</a>
+          <a href="{{ url_for('owner.rooms') }}" class="block px-3 py-2 rounded-xl hover:bg-sky-50 hover:text-sky-700 font-medium">Kamar & Kategori</a>
+          <a href="{{ url_for('owner.checkin') }}" class="block px-3 py-2 rounded-xl hover:bg-sky-50 hover:text-sky-700 font-medium">Check-in & Akun</a>
+          <a href="{{ url_for('owner.tenants') }}" class="block px-3 py-2 rounded-xl hover:bg-sky-50 hover:text-sky-700 font-medium">Daftar Penghuni</a>
+          <a href="{{ url_for('owner.maintenance') }}" class="flex items-center justify-between px-3 py-2 rounded-xl hover:bg-sky-50 hover:text-sky-700 font-medium">
             <span>Komplain Anonim</span>
             <span class="text-xs bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full">{{ open_complaints_count or 0 }}</span>
           </a>
-          <a href="{{ url_for('owner_payments') }}" class="flex items-center justify-between px-3 py-2 rounded-xl hover:bg-sky-50 hover:text-sky-700 font-medium">
+          <a href="{{ url_for('owner.payments') }}" class="flex items-center justify-between px-3 py-2 rounded-xl hover:bg-sky-50 hover:text-sky-700 font-medium">
             <span>Tagihan & Bukti</span>
             <span class="text-xs bg-sky-100 text-sky-800 px-2 py-0.5 rounded-full">{{ due_count or 0 }}</span>
           </a>
         {% endif %}
       </nav>
 
-      <form method="POST" action="{{ url_for('logout') }}" class="pt-2 border-t border-slate-100">
+      <form method="POST" action="{{ url_for('auth.logout') }}" class="pt-2 border-t border-slate-100">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <button type="submit" class="w-full text-left px-3 py-2 rounded-xl text-sm text-red-600 hover:bg-red-50 font-medium">
           Keluar
