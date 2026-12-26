@@ -1,90 +1,157 @@
 {% extends "base.html" %}
 {% set role = session.get('user', {}).get('role') %}
-{% block title %}Komplain & Maintenance{% endblock %}
+
+{% block title %}Komplain &amp; Maintenance — Kost App{% endblock %}
+{% block page_title %}{{ 'Komplain Anonim' if role == 'tenant' else 'Komplain & Maintenance' }}{% endblock %}
+{% block page_subtitle %}
+  <p class="hidden sm:block text-xs text-slate-500">
+    {{ 'Laporkan kerusakan fasilitas atau keluhan tanpa menampilkan identitas Anda.' if role == 'tenant' else 'Tindak lanjuti laporan kerusakan maupun keluhan antar tetangga secara anonim.' }}
+  </p>
+{% endblock %}
+{% block topbar_actions %}
+  {% if role == 'tenant' %}
+    <a href="#form-komplain"
+       class="inline-flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold px-3.5 py-2 rounded-xl shadow-sm shadow-emerald-600/20 transition-colors">
+      <span>Kirim Laporan</span>
+    </a>
+  {% endif %}
+{% endblock %}
+
 {% block content %}
   {% if role == 'tenant' %}
-    <div class="bg-white border border-sky-100 rounded-2xl p-5 shadow-sm space-y-4">
-      <div>
-        <h1 class="font-semibold text-lg">Kirim Komplain Anonim</h1>
-        <p class="text-xs text-slate-500">Identitas akun kamu tidak disimpan pada laporan komplain.</p>
+    <section id="form-komplain" class="bg-white rounded-xl border border-slate-200/80 shadow-sm p-5 sm:p-6 space-y-5 max-w-3xl">
+      <div class="flex items-start gap-3 bg-emerald-50/70 border border-emerald-200/70 rounded-xl p-3.5">
+        <svg class="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+        </svg>
+        <div class="text-xs text-emerald-900">
+          <p class="font-semibold">Privasi Terjaga (Anonim)</p>
+          <p class="text-emerald-800/90 mt-0.5">Identitas akun Anda tidak disimpan pada laporan komplain yang dikirim ke pemilik.</p>
+        </div>
       </div>
-      <form method="POST" class="space-y-3">
+
+      <form method="POST" class="space-y-4">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <select name="category" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
-          <option value="kerusakan">Kerusakan Fasilitas</option>
-          <option value="tetangga">Keluhan Antar Tetangga</option>
-        </select>
-        <input type="text" name="title" placeholder="Judul singkat keluhan" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
-        <textarea name="description" rows="3" placeholder="Jelaskan keluhan..." required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"></textarea>
-        <button type="submit" class="bg-sky-600 hover:bg-sky-700 text-white rounded-xl px-4 py-2 text-sm font-medium">
-          Kirim Anonim
+
+        <div class="space-y-1.5">
+          <label for="cmp-category" class="block text-xs font-semibold text-slate-700">Kategori Keluhan</label>
+          <select id="cmp-category" name="category"
+                  class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20">
+            <option value="kerusakan">Kerusakan Fasilitas</option>
+            <option value="tetangga">Keluhan Antar Tetangga</option>
+          </select>
+        </div>
+
+        <div class="space-y-1.5">
+          <label for="cmp-title" class="block text-xs font-semibold text-slate-700">Judul Singkat</label>
+          <input id="cmp-title" type="text" name="title" placeholder="Contoh: Keran kamar mandi lantai 2 bocor" required
+                 class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20">
+        </div>
+
+        <div class="space-y-1.5">
+          <label for="cmp-desc" class="block text-xs font-semibold text-slate-700">Detail Keluhan</label>
+          <textarea id="cmp-desc" name="description" rows="4" placeholder="Jelaskan lokasi atau detail keluhan..." required
+                    class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20"></textarea>
+        </div>
+
+        <button type="submit"
+                class="inline-flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl px-5 py-2.5 text-sm font-semibold shadow-sm shadow-emerald-600/20 transition-colors">
+          <span>Kirim Anonim</span>
         </button>
       </form>
+    </section>
 
-      <div class="border-t pt-4 space-y-2">
-        <h2 class="text-sm font-semibold">Status Laporan Terbaru</h2>
+    <section class="bg-white rounded-xl border border-slate-200/80 shadow-sm p-5 sm:p-6 max-w-3xl space-y-3">
+      <h2 class="text-sm font-bold text-slate-900">Status Laporan Terbaru</h2>
+      <div class="space-y-2">
         {% for c in complaints %}
-          <div class="text-xs flex items-center justify-between bg-slate-50 px-3 py-2 rounded-xl">
-            <span><strong class="capitalize">[{{ c.category }}]</strong> {{ c.title }}</span>
-            <span class="font-medium {{ 'text-emerald-700' if c.status == 'resolved' else 'text-amber-700' }}">{{ c.status }}</span>
+          <div class="text-xs sm:text-sm flex items-center justify-between gap-3 bg-slate-50 border border-slate-200/60 px-4 py-3 rounded-xl">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold capitalize bg-white border border-slate-200 text-slate-600 shrink-0">
+                {{ c.category }}
+              </span>
+              <span class="font-medium text-slate-800 truncate">{{ c.title }}</span>
+            </div>
+            <span class="shrink-0 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold capitalize {{ 'bg-emerald-50 text-emerald-700 border border-emerald-200/70' if c.status == 'resolved' else 'bg-amber-50 text-amber-700 border border-amber-200/70' }}">
+              {{ c.status }}
+            </span>
           </div>
         {% else %}
-          <p class="text-xs text-slate-400">Belum ada komplain.</p>
+          <p class="text-sm text-slate-400 text-center py-4">Belum ada komplain.</p>
         {% endfor %}
       </div>
-    </div>
+    </section>
+
   {% else %}
-    <div class="bg-white border border-sky-100 rounded-2xl p-5 shadow-sm space-y-4">
-      <div class="flex flex-wrap items-center justify-between gap-2">
+    <section class="bg-white rounded-xl border border-slate-200/80 shadow-sm overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 class="font-semibold text-lg">Tabel Komplain Anonim</h1>
-          <p class="text-xs text-slate-500">Kerusakan maupun keluhan antar tetangga (anonim).</p>
+          <h2 class="font-bold text-base text-slate-900">Daftar Komplain Anonim</h2>
+          <p class="text-xs text-slate-500">Semua laporan kerusakan maupun keluhan antar tetangga.</p>
         </div>
         <form method="POST" action="{{ url_for('owner.clear_resolved_complaints') }}">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-          <button type="submit" class="px-3 py-2 rounded-xl text-xs font-medium bg-red-50 text-red-700 border border-red-200 hover:bg-red-100">
-            Clear Komplain Selesai
+          <button type="submit"
+                  class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200/80 hover:bg-rose-100 transition-colors">
+            <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+            </svg>
+            <span>Clear Komplain Selesai</span>
           </button>
         </form>
       </div>
 
       <div class="overflow-x-auto">
         <table class="w-full text-sm text-left">
-          <thead class="text-xs text-slate-500 border-b">
+          <thead class="bg-slate-50/80 text-[11px] font-semibold uppercase tracking-wider text-slate-500 border-b border-slate-200/70">
             <tr>
-              <th class="py-2 pr-3">Kategori</th>
-              <th class="py-2 pr-3">Judul</th>
-              <th class="py-2 pr-3">Detail</th>
-              <th class="py-2 pr-3">Status</th>
-              <th class="py-2">Aksi</th>
+              <th class="py-3 px-5">Kategori</th>
+              <th class="py-3 px-4">Judul</th>
+              <th class="py-3 px-4">Detail</th>
+              <th class="py-3 px-4">Status</th>
+              <th class="py-3 px-5 text-right">Aksi</th>
             </tr>
           </thead>
-          <tbody class="divide-y">
+          <tbody class="divide-y divide-slate-100">
             {% for c in complaints %}
-            <tr>
-              <td class="py-2.5 pr-3 capitalize">{{ c.category }}</td>
-              <td class="py-2.5 pr-3 font-medium">{{ c.title }}</td>
-              <td class="py-2.5 pr-3 text-slate-600">{{ c.description }}</td>
-              <td class="py-2.5 pr-3">
-                <span class="px-2 py-0.5 rounded-full text-xs {{ 'bg-emerald-100 text-emerald-700' if c.status == 'resolved' else 'bg-amber-100 text-amber-800' }}">
-                  {{ c.status }}
-                </span>
-              </td>
-              <td class="py-2.5">
-                {% if c.status != 'resolved' %}
-                  <form method="POST" action="{{ url_for('owner.resolve_complaint', complaint_id=c.id) }}">
-                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                    <button type="submit" class="px-2.5 py-1 rounded-lg bg-sky-600 text-white text-xs">Selesai</button>
-                  </form>
-                {% endif %}
-              </td>
-            </tr>
+              <tr class="hover:bg-slate-50/70 transition-colors">
+                <td class="py-3.5 px-5">
+                  <span class="inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-semibold capitalize bg-slate-100 text-slate-700">
+                    {{ c.category }}
+                  </span>
+                </td>
+                <td class="py-3.5 px-4 font-semibold text-slate-900">{{ c.title }}</td>
+                <td class="py-3.5 px-4 text-slate-600 max-w-md">{{ c.description }}</td>
+                <td class="py-3.5 px-4">
+                  <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold capitalize {{ 'bg-emerald-50 text-emerald-700 border border-emerald-200/70' if c.status == 'resolved' else 'bg-amber-50 text-amber-700 border border-amber-200/70' }}">
+                    <span class="w-1.5 h-1.5 rounded-full {{ 'bg-emerald-500' if c.status == 'resolved' else 'bg-amber-500' }}"></span>
+                    {{ c.status }}
+                  </span>
+                </td>
+                <td class="py-3.5 px-5 text-right">
+                  {% if c.status != 'resolved' %}
+                    <form method="POST" action="{{ url_for('owner.resolve_complaint', complaint_id=c.id) }}" class="inline">
+                      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                      <button type="submit"
+                              class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition-colors">
+                        Selesai
+                      </button>
+                    </form>
+                  {% else %}
+                    <span class="text-xs text-slate-400 font-medium">Ditutup</span>
+                  {% endif %}
+                </td>
+              </tr>
             {% else %}
-            <tr><td colspan="5" class="py-4 text-center text-slate-400">Belum ada laporan komplain.</td></tr>
+              <tr>
+                <td colspan="5" class="py-10 px-5 text-center text-sm text-slate-400">
+                  Belum ada laporan komplain.
+                </td>
+              </tr>
             {% endfor %}
           </tbody>
         </table>
       </div>
-    </div>
+    </section>
   {% endif %}
 {% endblock %}

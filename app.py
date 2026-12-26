@@ -53,12 +53,13 @@ def _create_app() -> Flask:
         response.headers.setdefault(
             "Permissions-Policy", "camera=(), microphone=(), geolocation=()"
         )
-        # Izinkan CDN Tailwind + inline style/script yang dipakai template saat ini.
+        # Izinkan CDN Tailwind, Google Fonts (Plus Jakarta Sans), dan inline style/script template.
         response.headers.setdefault(
             "Content-Security-Policy",
             "default-src 'self'; "
             "script-src 'self' https://cdn.tailwindcss.com 'unsafe-inline'; "
-            "style-src 'self' 'unsafe-inline'; "
+            "style-src 'self' https://fonts.googleapis.com 'unsafe-inline'; "
+            "font-src 'self' https://fonts.gstatic.com data:; "
             "img-src 'self' data: https:; "
             "connect-src 'self'; "
             "form-action 'self'; "

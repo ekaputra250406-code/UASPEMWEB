@@ -1,47 +1,168 @@
 {% extends "base.html" %}
-{% block title %}Check-in & Buat Akun Penghuni{% endblock %}
+
+{% block title %}Check-in &amp; Akun Penghuni — Kost App{% endblock %}
+{% block page_title %}Check-in &amp; Akun Penghuni{% endblock %}
+{% block page_subtitle %}
+  <p class="hidden sm:block text-xs text-slate-500">Daftarkan penghuni baru, tetapkan kamar kosong, dan buat akun login otomatis.</p>
+{% endblock %}
+{% block topbar_actions %}
+  <a href="{{ url_for('owner.tenants') }}"
+     class="inline-flex items-center gap-1.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200/80 text-xs sm:text-sm font-semibold px-3.5 py-2 rounded-xl shadow-sm transition-colors">
+    <span>Daftar Penghuni</span>
+  </a>
+{% endblock %}
+
 {% block content %}
   {% if created_account %}
-    <div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-5 max-w-2xl shadow-sm space-y-2 text-sm text-emerald-900">
-      <h2 class="font-semibold text-base">Check-in Berhasil</h2>
-      <p>
-        Akun untuk <strong>{{ created_account.full_name }}</strong>
-        ({{ created_account.email }}) di kamar <strong>{{ created_account.room_name }}</strong> telah dibuat.
-      </p>
-      <p>
-        Password awal (ditampilkan sekali, segera catat dan berikan secara aman):
-        <code class="px-2 py-0.5 rounded bg-white border border-emerald-200 font-mono">{{ created_account.password }}</code>
-      </p>
+    <div class="bg-emerald-50 border border-emerald-200/90 rounded-xl p-5 max-w-3xl shadow-sm space-y-3">
+      <div class="flex items-start gap-3">
+        <div class="w-9 h-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0">
+          <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+          </svg>
+        </div>
+        <div class="space-y-1 flex-1 min-w-0">
+          <h2 class="font-bold text-base text-emerald-900">Check-in Berhasil</h2>
+          <p class="text-sm text-emerald-800">
+            Akun untuk <strong>{{ created_account.full_name }}</strong>
+            ({{ created_account.email }}) di kamar <strong>{{ created_account.room_name }}</strong> telah dibuat.
+          </p>
+        </div>
+      </div>
+
+      <div class="bg-white border border-emerald-200 rounded-xl p-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+        <div class="text-xs text-slate-600">
+          <span class="block font-semibold text-emerald-800 mb-0.5">Password awal (ditampilkan sekali, segera catat &amp; bagikan secara aman):</span>
+          <code id="created-password" class="inline-block px-2.5 py-1 rounded-lg bg-emerald-50 border border-emerald-200 font-mono text-sm font-semibold text-slate-900 select-all">{{ created_account.password }}</code>
+        </div>
+        <button id="copy-password-btn"
+                type="button"
+                class="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white transition-colors shrink-0">
+          <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+          </svg>
+          <span>Salin</span>
+        </button>
+      </div>
     </div>
   {% endif %}
 
-  <div class="bg-white border border-sky-100 rounded-2xl p-5 max-w-2xl shadow-sm">
-    <h1 class="font-semibold text-lg mb-4">Check-in Penghuni Baru</h1>
-    <form method="POST" class="space-y-3">
+  <section class="bg-white rounded-xl border border-slate-200/80 shadow-sm p-5 sm:p-6 max-w-3xl space-y-5">
+    <div class="border-b border-slate-100 pb-4">
+      <h2 class="font-bold text-base text-slate-900">Formulir Check-in Penghuni Baru</h2>
+      <p class="text-xs text-slate-500 mt-0.5">
+        Kolom bertanda <span class="text-rose-500 font-semibold">*</span> wajib diisi. Jika password awal dikosongkan, sistem akan membuat password acak aman.
+      </p>
+    </div>
+
+    <form method="POST" class="space-y-5">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-        <input type="text" name="full_name" placeholder="Nama lengkap penghuni" required class="rounded-xl border border-slate-300 px-3 py-2 text-sm">
-        <input type="email" name="email" placeholder="Email login penghuni" required class="rounded-xl border border-slate-300 px-3 py-2 text-sm">
-        <input type="text" name="phone" placeholder="No. WA (08xxxx)" class="rounded-xl border border-slate-300 px-3 py-2 text-sm">
-        <input type="password" name="password" placeholder="Password awal (opsional, auto-generate)" class="rounded-xl border border-slate-300 px-3 py-2 text-sm">
-        <select name="room_id" required class="rounded-xl border border-slate-300 px-3 py-2 text-sm">
-          <option value="">Pilih kamar kosong</option>
-          {% for r in rooms %}
-            <option value="{{ r.id }}">{{ r.name }} ({{ r.category }} - Rp {{ "{:,.0f}".format(r.price or 0).replace(",", ".") }})</option>
-          {% endfor %}
-        </select>
-        <input type="date" name="end_date" class="rounded-xl border border-slate-300 px-3 py-2 text-sm">
-        <input type="number" name="amount" placeholder="Nominal tagihan awal (kosong = harga kamar)" class="rounded-xl border border-slate-300 px-3 py-2 text-sm">
-        <input type="number" name="deposit" placeholder="Deposit" class="rounded-xl border border-slate-300 px-3 py-2 text-sm">
-        <input type="text" name="emergency_contact" placeholder="Kontak darurat" class="rounded-xl border border-slate-300 px-3 py-2 text-sm">
-        <select name="payment_status" class="rounded-xl border border-slate-300 px-3 py-2 text-sm">
-          <option value="unpaid">Belum Lunas</option>
-          <option value="paid">Lunas</option>
-        </select>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div class="space-y-1.5">
+          <label for="ci-name" class="block text-xs font-semibold text-slate-700">Nama Lengkap <span class="text-rose-500">*</span></label>
+          <input id="ci-name" type="text" name="full_name" placeholder="Nama lengkap penghuni" required
+                 class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20">
+        </div>
+
+        <div class="space-y-1.5">
+          <label for="ci-email" class="block text-xs font-semibold text-slate-700">Email Login <span class="text-rose-500">*</span></label>
+          <input id="ci-email" type="email" name="email" placeholder="penghuni@email.com" required
+                 class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20">
+        </div>
+
+        <div class="space-y-1.5">
+          <label for="ci-phone" class="block text-xs font-semibold text-slate-700">No. WhatsApp</label>
+          <input id="ci-phone" type="text" name="phone" placeholder="08xxxxxxxxxx"
+                 class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20">
+        </div>
+
+        <div class="space-y-1.5">
+          <label for="ci-password" class="block text-xs font-semibold text-slate-700">Password Awal <span class="text-slate-400 font-normal">(opsional, min. 8 karakter)</span></label>
+          <input id="ci-password" type="password" name="password" placeholder="Kosongkan untuk auto-generate"
+                 class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20">
+        </div>
+
+        <div class="space-y-1.5">
+          <label for="ci-room" class="block text-xs font-semibold text-slate-700">Pilih Kamar Kosong <span class="text-rose-500">*</span></label>
+          <select id="ci-room" name="room_id" required
+                  class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20">
+            <option value="">-- Pilih kamar tersedia --</option>
+            {% for r in rooms %}
+              <option value="{{ r.id }}">{{ r.name }} ({{ r.category }} - Rp {{ "{:,.0f}".format(r.price or 0).replace(",", ".") }})</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="space-y-1.5">
+          <label for="ci-end-date" class="block text-xs font-semibold text-slate-700">Tanggal Jatuh Tempo</label>
+          <input id="ci-end-date" type="date" name="end_date"
+                 class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20">
+        </div>
+
+        <div class="space-y-1.5">
+          <label for="ci-amount" class="block text-xs font-semibold text-slate-700">Nominal Tagihan Awal <span class="text-slate-400 font-normal">(kosong = harga kamar)</span></label>
+          <input id="ci-amount" type="number" name="amount" placeholder="Otomatis mengikuti harga kamar"
+                 class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20">
+        </div>
+
+        <div class="space-y-1.5">
+          <label for="ci-deposit" class="block text-xs font-semibold text-slate-700">Deposit (Rp)</label>
+          <input id="ci-deposit" type="number" name="deposit" placeholder="0"
+                 class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20">
+        </div>
+
+        <div class="space-y-1.5">
+          <label for="ci-emergency" class="block text-xs font-semibold text-slate-700">Kontak Darurat</label>
+          <input id="ci-emergency" type="text" name="emergency_contact" placeholder="Nama &amp; no. telepon kerabat"
+                 class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20">
+        </div>
+
+        <div class="space-y-1.5">
+          <label for="ci-payment-status" class="block text-xs font-semibold text-slate-700">Status Pembayaran Awal</label>
+          <select id="ci-payment-status" name="payment_status"
+                  class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20">
+            <option value="unpaid">Belum Lunas</option>
+            <option value="paid">Lunas</option>
+          </select>
+        </div>
       </div>
-      <button type="submit" class="bg-sky-600 hover:bg-sky-700 text-white rounded-xl px-4 py-2.5 text-sm font-medium">
-        Buat Akun & Proses Check-in
-      </button>
+
+      <div class="pt-2 flex flex-wrap items-center gap-3">
+        <button type="submit"
+                class="inline-flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl px-5 py-2.5 text-sm font-semibold shadow-sm shadow-emerald-600/20 transition-colors">
+          <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z" />
+          </svg>
+          <span>Buat Akun &amp; Proses Check-in</span>
+        </button>
+        {% if not rooms %}
+          <span class="text-xs font-medium text-amber-600">
+            Tidak ada kamar kosong tersedia. <a href="{{ url_for('owner.rooms') }}" class="underline font-semibold">Tambah kamar dulu</a>.
+          </span>
+        {% endif %}
+      </div>
     </form>
-  </div>
+  </section>
+{% endblock %}
+
+{% block scripts %}
+  {% if created_account %}
+  <script>
+    (function () {
+      const btn = document.getElementById('copy-password-btn');
+      const code = document.getElementById('created-password');
+      if (!btn || !code || !navigator.clipboard) return;
+      btn.addEventListener('click', function () {
+        navigator.clipboard.writeText(code.textContent.trim()).then(function () {
+          const span = btn.querySelector('span');
+          if (span) span.textContent = 'Tersalin!';
+          setTimeout(function () {
+            if (span) span.textContent = 'Salin';
+          }, 2000);
+        });
+      });
+    })();
+  </script>
+  {% endif %}
 {% endblock %}
