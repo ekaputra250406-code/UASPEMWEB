@@ -1,6 +1,20 @@
 {% extends "base.html" %}
 {% block title %}Check-in & Buat Akun Penghuni{% endblock %}
 {% block content %}
+  {% if created_account %}
+    <div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-5 max-w-2xl shadow-sm space-y-2 text-sm text-emerald-900">
+      <h2 class="font-semibold text-base">Check-in Berhasil</h2>
+      <p>
+        Akun untuk <strong>{{ created_account.full_name }}</strong>
+        ({{ created_account.email }}) di kamar <strong>{{ created_account.room_name }}</strong> telah dibuat.
+      </p>
+      <p>
+        Password awal (ditampilkan sekali, segera catat dan berikan secara aman):
+        <code class="px-2 py-0.5 rounded bg-white border border-emerald-200 font-mono">{{ created_account.password }}</code>
+      </p>
+    </div>
+  {% endif %}
+
   <div class="bg-white border border-sky-100 rounded-2xl p-5 max-w-2xl shadow-sm">
     <h1 class="font-semibold text-lg mb-4">Check-in Penghuni Baru</h1>
     <form method="POST" class="space-y-3">

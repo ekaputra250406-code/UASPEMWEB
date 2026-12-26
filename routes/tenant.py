@@ -1,8 +1,15 @@
-import os
 import uuid
 from datetime import date, datetime, timezone
 
-from flask import Blueprint, flash, redirect, render_template, request, url_for
+from flask import (
+    Blueprint,
+    current_app,
+    flash,
+    redirect,
+    render_template,
+    request,
+    url_for,
+)
 
 from services.auth import current_user, role_required
 from services.kost_helpers import (
@@ -11,9 +18,30 @@ from services.kost_helpers import (
     get_payment_bucket,
     get_tenant_active_tenancy,
 )
+from services.security import (
+    check_rate_limit,
+    get_client_ip,
+    parse_finite_float,
+    validate_proof_file,
+)
 from services.supabase_client import get_admin_client
 
 tenant_bp = Blueprint("tenant", __name__, url_prefix="/tenant")
+
+COMPLAINT_RATE_LIMIT = 5
+COMPLAINT_RATE_WINDOW_SECONDS = 600
+
+
+def _fetch_complaints(db) -> list[dict]:
+    return (
+        db.table("complaints")
+        .select("id, category, title, status, created_at")
+        .order("created_at", desc=True)
+        .limit(10)
+        .execute()
+        .data
+        or []
+    )
 
 
 @tenant_bp.route("/dashboard")
@@ -69,6 +97,14 @@ def rooms():
 def maintenance():
     db = get_admin_client()
     if request.method == "POST":
+        user = current_user() or {}
+        rate_key = f"{user.get('tenant_id') or get_client_ip()}"
+        if not check_rate_limit(
+            "complaint", rate_key, COMPLAINT_RATE_LIMIT, COMPLAINT_RATE_WINDOW_SECONDS
+        ):
+            flash("Terlalu banyak komplain dikirim dalam waktu singkat. Coba lagi nanti.", "error")
+            return render_template("maintenance.html", complaints=_fetch_complaints(db)), 429
+
         category = (request.form.get("category") or "kerusakan").strip()
         title = (request.form.get("title") or "").strip()
         description = (request.form.get("description") or "").strip()
@@ -87,20 +123,12 @@ def maintenance():
                 }
             ).execute()
             flash("Komplain anonim berhasil dikirim.", "success")
-        except Exception as exc:
-            flash(f"Gagal mengirim komplain: {exc}", "error")
+        except Exception:
+            current_app.logger.exception("Gagal menyimpan komplain anonim")
+            flash("Gagal mengirim komplain. Silakan coba lagi.", "error")
         return redirect(url_for("tenant.maintenance"))
 
-    complaints = (
-        db.table("complaints")
-        .select("id, category, title, status, created_at")
-        .order("created_at", desc=True)
-        .limit(10)
-        .execute()
-        .data
-        or []
-    )
-    return render_template("maintenance.html", complaints=complaints)
+    return render_template("maintenance.html", complaints=_fetch_complaints(db))
 
 
 @tenant_bp.route("/payments", methods=["GET", "POST"])
@@ -117,16 +145,53 @@ def payments():
     if request.method == "POST":
         file = request.files.get("proof")
         invoice_id = (request.form.get("invoice_id") or "").strip()
-        amount_raw = request.form.get("amount")
+        amount_raw = (request.form.get("amount") or "").strip()
 
         if not file or not file.filename:
-            flash("Pilih file screenshot bukti pembayaran.", "error")
+            flash("Pilih file bukti pembayaran (gambar atau PDF).", "error")
             return redirect(url_for("tenant.payments"))
 
-        ext = os.path.splitext(file.filename)[1].lower()
-        if ext not in (".png", ".jpg", ".jpeg", ".webp"):
-            flash("Format file harus PNG, JPG, JPEG, atau WEBP.", "error")
+        try:
+            ext, content_type = validate_proof_file(file.stream, file.filename)
+        except ValueError as exc:
+            flash(str(exc), "error")
             return redirect(url_for("tenant.payments"))
+
+        amount = None
+        if invoice_id:
+            try:
+                existing_invoices = (
+                    db.table("invoices")
+                    .select("id, status")
+                    .eq("id", invoice_id)
+                    .eq("tenancy_id", tenancy["id"])
+                    .limit(1)
+                    .execute()
+                    .data
+                    or []
+                )
+            except Exception:
+                current_app.logger.exception("Gagal memvalidasi invoice %s", invoice_id)
+                flash("Gagal memeriksa data tagihan. Silakan coba lagi.", "error")
+                return redirect(url_for("tenant.payments"))
+
+            if not existing_invoices:
+                flash("Tagihan tidak ditemukan.", "error")
+                return redirect(url_for("tenant.payments"))
+            if existing_invoices[0].get("status") == "paid":
+                flash("Tagihan yang sudah lunas tidak dapat diubah.", "error")
+                return redirect(url_for("tenant.payments"))
+        else:
+            room_price = (tenancy.get("rooms") or {}).get("price") or 0
+            try:
+                amount = (
+                    parse_finite_float(amount_raw, min_value=0.0, strictly_greater=True)
+                    if amount_raw
+                    else parse_finite_float(str(room_price), min_value=0.0, strictly_greater=True)
+                )
+            except (TypeError, ValueError):
+                flash("Nominal transfer harus berupa angka valid lebih dari 0.", "error")
+                return redirect(url_for("tenant.payments"))
 
         timestamp = datetime.now(timezone.utc).strftime("%Y%m%d%H%M%S")
         object_path = f"{tenancy['id']}/{timestamp}_{uuid.uuid4().hex[:8]}{ext}"
@@ -135,16 +200,24 @@ def payments():
             db.storage.from_(payment_bucket).upload(
                 object_path,
                 content,
-                {"content-type": file.mimetype or "image/jpeg", "upsert": "false"},
+                {"content-type": content_type, "upsert": "false"},
             )
 
             if invoice_id:
-                db.table("invoices").update(
-                    {"proof_path": object_path, "status": "pending"}
-                ).eq("id", invoice_id).eq("tenancy_id", tenancy["id"]).execute()
+                updated = (
+                    db.table("invoices")
+                    .update({"proof_path": object_path, "status": "pending"})
+                    .eq("id", invoice_id)
+                    .eq("tenancy_id", tenancy["id"])
+                    .neq("status", "paid")
+                    .execute()
+                    .data
+                    or []
+                )
+                if not updated:
+                    flash("Tagihan tidak dapat diperbarui karena sudah lunas.", "error")
+                    return redirect(url_for("tenant.payments"))
             else:
-                room_price = float((tenancy.get("rooms") or {}).get("price") or 0)
-                amount = float(amount_raw) if amount_raw else room_price
                 db.table("invoices").insert(
                     {
                         "tenancy_id": tenancy["id"],
@@ -159,8 +232,11 @@ def payments():
                 "Bukti pembayaran berhasil diupload. Menunggu verifikasi pemilik.",
                 "success",
             )
-        except Exception as exc:
-            flash(f"Gagal upload bukti pembayaran: {exc}", "error")
+        except Exception:
+            current_app.logger.exception(
+                "Gagal mengupload bukti pembayaran untuk tenancy %s", tenancy["id"]
+            )
+            flash("Gagal upload bukti pembayaran. Silakan coba lagi.", "error")
         return redirect(url_for("tenant.payments"))
 
     invoices = (

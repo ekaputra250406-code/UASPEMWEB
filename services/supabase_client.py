@@ -21,13 +21,7 @@ def get_admin_client() -> Client:
     global _supabase_admin
     if _supabase_admin is None:
         url = _require_env("SUPABASE_URL")
-        service_key = (
-            os.getenv("SUPABASE_SERVICE_ROLE_KEY")
-            or os.getenv("SUPABASE_ANON_KEY")
-            or ""
-        ).strip()
-        if not service_key:
-            raise RuntimeError("SUPABASE_SERVICE_ROLE_KEY belum diatur di environment/.env")
+        service_key = _require_env("SUPABASE_SERVICE_ROLE_KEY")
         _supabase_admin = create_client(url, service_key)
     return _supabase_admin
 

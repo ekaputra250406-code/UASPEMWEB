@@ -1,9 +1,22 @@
-from flask import Blueprint, flash, redirect, render_template, request, session, url_for
+from flask import (
+    Blueprint,
+    current_app,
+    flash,
+    redirect,
+    render_template,
+    request,
+    session,
+    url_for,
+)
 
 from services.auth import current_user
+from services.security import check_rate_limit, get_client_ip
 from services.supabase_client import get_admin_client, get_auth_client
 
 auth_bp = Blueprint("auth", __name__)
+
+LOGIN_RATE_LIMIT = 10
+LOGIN_RATE_WINDOW_SECONDS = 300
 
 
 @auth_bp.route("/")
@@ -25,6 +38,11 @@ def _handle_login(expected_role: str):
         if not email or not password:
             flash("Email dan password wajib diisi.", "error")
             return render_template("login.html", login_role=expected_role, title=title)
+
+        rate_key = f"{get_client_ip()}:{expected_role}:{email}"
+        if not check_rate_limit("login", rate_key, LOGIN_RATE_LIMIT, LOGIN_RATE_WINDOW_SECONDS):
+            flash("Terlalu banyak percobaan login. Silakan tunggu beberapa menit.", "error")
+            return render_template("login.html", login_role=expected_role, title=title), 429
 
         try:
             auth_client = get_auth_client()
@@ -65,6 +83,7 @@ def _handle_login(expected_role: str):
                 db.table("tenants")
                 .select("id, auth_user_id, email, full_name, phone, status")
                 .eq("auth_user_id", auth_user.id)
+                .eq("status", "active")
                 .limit(1)
                 .execute()
                 .data
@@ -84,8 +103,9 @@ def _handle_login(expected_role: str):
                 "email": tenant.get("email") or email,
             }
             return redirect(url_for("tenant.dashboard"))
-        except Exception as exc:
-            flash(f"Gagal login: {exc}", "error")
+        except Exception:
+            current_app.logger.exception("Gagal proses login untuk peran %s", expected_role)
+            flash("Gagal login. Periksa email dan password atau coba lagi nanti.", "error")
 
     return render_template("login.html", login_role=expected_role, title=title)
 
