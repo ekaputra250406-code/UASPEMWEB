@@ -1,10 +1,13 @@
 import os
 import secrets
 
+from urllib.parse import urlparse
+
 from dotenv import load_dotenv
 from flask import Flask, flash, redirect, request, url_for
-from flask_wtf.csrf import CSRFProtect
+from flask_wtf.csrf import CSRFError, CSRFProtect
 from werkzeug.exceptions import RequestEntityTooLarge
+from werkzeug.middleware.proxy_fix import ProxyFix
 
 from routes.auth import auth_bp
 from routes.owner import owner_bp
@@ -23,6 +26,7 @@ def _is_production() -> bool:
 
 def _create_app() -> Flask:
     app = Flask(__name__, template_folder="templates")
+    app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
 
     secret_key = (os.getenv("FLASK_SECRET_KEY") or os.getenv("SECRET_KEY") or "").strip()
     if not secret_key:
@@ -34,6 +38,8 @@ def _create_app() -> Flask:
 
     app.config["SECRET_KEY"] = secret_key
     app.config["WTF_CSRF_TIME_LIMIT"] = 3600
+    # Browser in-app (mis. WhatsApp iOS) dan Safari mobile dapat menghapus header Referer.
+    app.config["WTF_CSRF_SSL_STRICT"] = False
     app.config["SESSION_COOKIE_HTTPONLY"] = True
     app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
     app.config["MAX_CONTENT_LENGTH"] = int(
@@ -71,6 +77,20 @@ def _create_app() -> Flask:
                 "Strict-Transport-Security", "max-age=31536000; includeSubDomains"
             )
         return response
+
+    @app.errorhandler(CSRFError)
+    def handle_csrf_error(_err):
+        flash("Sesi formulir Anda telah kedaluwarsa. Silakan coba lagi.", "error")
+        referrer = request.referrer or ""
+        parsed = urlparse(referrer)
+        if parsed.scheme in ("http", "https") and parsed.netloc == request.host:
+            target = parsed.path or url_for("auth.index")
+            if parsed.query:
+                target = f"{target}?{parsed.query}"
+            return redirect(target)
+        if request.path.startswith("/login"):
+            return redirect(request.path)
+        return redirect(url_for("auth.index"))
 
     @app.errorhandler(RequestEntityTooLarge)
     def handle_file_too_large(_err):
