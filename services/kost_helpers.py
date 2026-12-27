@@ -9,6 +9,10 @@ def get_payment_bucket() -> str:
     return (os.getenv("SUPABASE_PAYMENT_BUCKET") or "payment-proofs").strip()
 
 
+def get_room_photos_bucket() -> str:
+    return (os.getenv("SUPABASE_ROOM_PHOTOS_BUCKET") or "room-photos").strip()
+
+
 def get_owner_wa_default() -> str:
     return re.sub(r"\D", "", os.getenv("OWNER_WA_NUMBER") or "6281234567890")
 

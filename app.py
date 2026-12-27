@@ -77,6 +77,8 @@ def _create_app() -> Flask:
         flash("Ukuran file terlalu besar. Maksimal 5 MB.", "error")
         if request.path.startswith("/tenant/payments"):
             return redirect(url_for("tenant.payments")), 413
+        if request.path.startswith("/owner/rooms"):
+            return redirect(url_for("owner.rooms")), 413
         return redirect(url_for("auth.index")), 413
 
     @app.context_processor

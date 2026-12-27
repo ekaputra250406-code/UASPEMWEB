@@ -1,5 +1,6 @@
 import secrets
-from datetime import date, timedelta
+import uuid
+from datetime import date, datetime, timedelta, timezone
 
 from flask import (
     Blueprint,
@@ -13,14 +14,43 @@ from flask import (
 )
 
 from services.auth import role_required
-from services.kost_helpers import build_wa_link, get_payment_bucket, hydrate_tenancies
-from services.security import parse_finite_float
+from services.kost_helpers import (
+    build_wa_link,
+    get_payment_bucket,
+    get_room_photos_bucket,
+    hydrate_tenancies,
+)
+from services.security import parse_finite_float, validate_image_file
 from services.supabase_client import get_admin_client
 
 owner_bp = Blueprint("owner", __name__, url_prefix="/owner")
 
 SIGNED_URL_TTL_SECONDS = 300
 MIN_PASSWORD_LENGTH = 8
+MAX_ROOM_PHOTO_BYTES = 5 * 1024 * 1024  # 5 MB
+
+
+def _upload_room_photo(db, photo_file) -> str:
+    """Validasi dan unggah foto kamar ke bucket publik, kembalikan public URL."""
+    ext, content_type = validate_image_file(photo_file.stream, photo_file.filename)
+    content = photo_file.read()
+    if len(content) > MAX_ROOM_PHOTO_BYTES:
+        raise ValueError("Ukuran foto kamar maksimal 5 MB.")
+    if not content:
+        raise ValueError("File foto kamar kosong.")
+
+    bucket = get_room_photos_bucket()
+    timestamp = datetime.now(timezone.utc).strftime("%Y%m%d%H%M%S")
+    object_path = f"rooms/{timestamp}_{uuid.uuid4().hex[:8]}{ext}"
+    db.storage.from_(bucket).upload(
+        object_path,
+        content,
+        {"content-type": content_type, "upsert": "false"},
+    )
+    public_res = db.storage.from_(bucket).get_public_url(object_path)
+    if isinstance(public_res, dict):
+        return public_res.get("publicUrl") or public_res.get("public_url") or ""
+    return str(public_res)
 
 
 @owner_bp.route("/dashboard")
@@ -59,7 +89,12 @@ def dashboard():
         .data
         or []
     )
-    expenses = db.table("expenses").select("amount").execute().data or []
+    expenses = db.table("expenses").select("*").execute().data or []
+    recent_expenses = sorted(
+        expenses,
+        key=lambda e: e.get("created_at") or e.get("expense_date") or "",
+        reverse=True,
+    )[:10]
 
     total_income = sum(float(i.get("amount") or 0) for i in paid_invoices)
     total_expenses = sum(float(e.get("amount") or 0) for e in expenses)
@@ -73,7 +108,37 @@ def dashboard():
         total_income=total_income,
         total_expenses=total_expenses,
         net_profit=net_profit,
+        recent_expenses=recent_expenses,
     )
+
+
+@owner_bp.route("/expenses", methods=["POST"])
+@role_required("owner")
+def create_expense():
+    db = get_admin_client()
+    amount_raw = (request.form.get("amount") or "").strip()
+    description = (request.form.get("description") or "").strip()
+    category = (request.form.get("category") or "").strip()
+
+    try:
+        amount = parse_finite_float(amount_raw, min_value=0.0, strictly_greater=True)
+    except (TypeError, ValueError):
+        flash("Nominal pengeluaran harus berupa angka valid lebih dari 0.", "error")
+        return redirect(url_for("owner.dashboard"))
+
+    payload: dict = {"amount": amount}
+    if description:
+        payload["description"] = description
+    if category:
+        payload["category"] = category
+
+    try:
+        db.table("expenses").insert(payload).execute()
+        flash("Pengeluaran baru berhasil dicatat.", "success")
+    except Exception:
+        current_app.logger.exception("Gagal mencatat pengeluaran baru")
+        flash("Gagal mencatat pengeluaran. Silakan coba lagi.", "error")
+    return redirect(url_for("owner.dashboard"))
 
 
 @owner_bp.route("/rooms", methods=["GET", "POST"])
@@ -98,35 +163,50 @@ def rooms():
             flash("Harga kamar tidak valid.", "error")
             return redirect(url_for("owner.rooms"))
 
+        photo_file = request.files.get("photo")
+        photo_url = None
+        if photo_file and photo_file.filename:
+            try:
+                photo_url = _upload_room_photo(db, photo_file)
+            except ValueError as exc:
+                flash(str(exc), "error")
+                return redirect(url_for("owner.rooms"))
+            except Exception:
+                current_app.logger.exception("Gagal mengunggah foto kamar")
+                flash("Gagal mengunggah foto kamar ke storage. Silakan coba lagi.", "error")
+                return redirect(url_for("owner.rooms"))
+
         try:
             if action == "create":
                 if not name:
                     flash("Nama kamar wajib diisi.", "error")
                     return redirect(url_for("owner.rooms"))
-                db.table("rooms").insert(
-                    {
-                        "name": name,
-                        "category": category,
-                        "price": price,
-                        "status": status,
-                        "notes": notes or None,
-                    }
-                ).execute()
+                payload = {
+                    "name": name,
+                    "category": category,
+                    "price": price,
+                    "status": status,
+                    "notes": notes or None,
+                }
+                if photo_url:
+                    payload["photo_url"] = photo_url
+                db.table("rooms").insert(payload).execute()
                 flash("Kamar baru berhasil ditambahkan.", "success")
             elif action == "update":
                 room_id = (request.form.get("room_id") or "").strip()
                 if not room_id:
                     flash("ID kamar tidak ditemukan.", "error")
                     return redirect(url_for("owner.rooms"))
-                db.table("rooms").update(
-                    {
-                        "name": name,
-                        "category": category,
-                        "price": price,
-                        "status": status,
-                        "notes": notes or None,
-                    }
-                ).eq("id", room_id).execute()
+                payload = {
+                    "name": name,
+                    "category": category,
+                    "price": price,
+                    "status": status,
+                    "notes": notes or None,
+                }
+                if photo_url:
+                    payload["photo_url"] = photo_url
+                db.table("rooms").update(payload).eq("id", room_id).execute()
                 flash("Data kamar berhasil diperbarui.", "success")
         except Exception:
             current_app.logger.exception("Gagal menyimpan data kamar (action=%s)", action)
@@ -336,10 +416,7 @@ def checkin():
     return render_template("checkin.html", rooms=_fetch_available_rooms(db))
 
 
-@owner_bp.route("/tenants")
-@role_required("owner")
-def tenants():
-    db = get_admin_client()
+def _fetch_tenancies(db) -> list[dict]:
     tenancies = (
         db.table("tenancies")
         .select("*")
@@ -348,8 +425,130 @@ def tenants():
         .data
         or []
     )
-    tenancies = hydrate_tenancies(db, tenancies)
-    return render_template("tenants.html", tenancies=tenancies)
+    return hydrate_tenancies(db, tenancies)
+
+
+@owner_bp.route("/tenants")
+@role_required("owner")
+def tenants():
+    db = get_admin_client()
+    return render_template("tenants.html", tenancies=_fetch_tenancies(db))
+
+
+@owner_bp.route("/tenants/<tenancy_id>/reset-password", methods=["POST"])
+@role_required("owner")
+def reset_tenant_password(tenancy_id: str):
+    try:
+        uuid.UUID(tenancy_id)
+    except ValueError:
+        flash("ID kontrak penghuni tidak valid.", "error")
+        return redirect(url_for("owner.tenants"))
+
+    db = get_admin_client()
+    try:
+        rows = (
+            db.table("tenancies")
+            .select("id, tenant_id, room_id, status")
+            .eq("id", tenancy_id)
+            .limit(1)
+            .execute()
+            .data
+            or []
+        )
+        if not rows:
+            flash("Data kontrak penghuni tidak ditemukan.", "error")
+            return redirect(url_for("owner.tenants"))
+
+        tenancy = rows[0]
+        if tenancy.get("status") != "active":
+            flash("Hanya kontrak penghuni aktif yang dapat direset password-nya.", "error")
+            return redirect(url_for("owner.tenants"))
+
+        tenant_id = tenancy.get("tenant_id")
+        if not tenant_id:
+            flash("Data penghuni tidak terhubung dengan kontrak ini.", "error")
+            return redirect(url_for("owner.tenants"))
+
+        tenant_rows = (
+            db.table("tenants")
+            .select("id, auth_user_id, email, full_name, status")
+            .eq("id", tenant_id)
+            .limit(1)
+            .execute()
+            .data
+            or []
+        )
+        if not tenant_rows:
+            flash("Akun penghuni tidak ditemukan.", "error")
+            return redirect(url_for("owner.tenants"))
+
+        tenant = tenant_rows[0]
+        auth_user_id = tenant.get("auth_user_id")
+        if not auth_user_id:
+            flash("Penghuni ini belum memiliki akun login (auth_user_id kosong).", "error")
+            return redirect(url_for("owner.tenants"))
+
+        new_password = secrets.token_urlsafe(12)
+        db.auth.admin.update_user_by_id(auth_user_id, {"password": new_password})
+
+        reset_account = {
+            "full_name": tenant.get("full_name") or "-",
+            "email": tenant.get("email") or "-",
+            "password": new_password,
+        }
+        response = make_response(
+            render_template(
+                "tenants.html",
+                tenancies=_fetch_tenancies(db),
+                reset_account=reset_account,
+            )
+        )
+        response.headers["Cache-Control"] = "no-store"
+        return response
+    except Exception:
+        current_app.logger.exception("Gagal mereset password penghuni untuk kontrak %s", tenancy_id)
+        flash("Gagal mereset password penghuni. Silakan coba lagi.", "error")
+        return redirect(url_for("owner.tenants"))
+
+
+@owner_bp.route("/tenants/<tenancy_id>/checkout", methods=["POST"])
+@role_required("owner")
+def checkout_tenant(tenancy_id: str):
+    db = get_admin_client()
+    try:
+        rows = (
+            db.table("tenancies")
+            .select("id, room_id, tenant_id, status")
+            .eq("id", tenancy_id)
+            .limit(1)
+            .execute()
+            .data
+            or []
+        )
+        if not rows:
+            flash("Data kontrak penghuni tidak ditemukan.", "error")
+            return redirect(url_for("owner.tenants"))
+
+        tenancy = rows[0]
+        if tenancy.get("status") != "active":
+            flash("Kontrak penghuni ini sudah tidak aktif.", "error")
+            return redirect(url_for("owner.tenants"))
+
+        db.table("tenancies").update({"status": "ended"}).eq("id", tenancy_id).execute()
+        if tenancy.get("tenant_id"):
+            db.table("tenants").update({"status": "inactive"}).eq(
+                "id", tenancy["tenant_id"]
+            ).execute()
+        if tenancy.get("room_id"):
+            db.table("rooms").update({"status": "available"}).eq(
+                "id", tenancy["room_id"]
+            ).execute()
+
+        flash("Check-out berhasil. Kontrak diakhiri dan kamar kembali tersedia.", "success")
+    except Exception:
+        current_app.logger.exception("Gagal memproses check-out kontrak %s", tenancy_id)
+        flash("Gagal memproses check-out penghuni. Silakan coba lagi.", "error")
+    return redirect(url_for("owner.tenants"))
 
 
 @owner_bp.route("/maintenance")
@@ -450,7 +649,83 @@ def payments():
         item["wa_link"] = build_wa_link(tenant.get("phone"), msg)
         enriched.append(item)
 
-    return render_template("payments.html", invoices=enriched)
+    active_tenancies_raw = (
+        db.table("tenancies")
+        .select("*")
+        .eq("status", "active")
+        .order("created_at", desc=True)
+        .execute()
+        .data
+        or []
+    )
+    active_tenancies = hydrate_tenancies(db, active_tenancies_raw)
+
+    return render_template(
+        "payments.html",
+        invoices=enriched,
+        active_tenancies=active_tenancies,
+        default_due_date=(date.today() + timedelta(days=30)).isoformat(),
+    )
+
+
+@owner_bp.route("/invoices/create", methods=["POST"])
+@role_required("owner")
+def create_invoice():
+    db = get_admin_client()
+    tenancy_id = (request.form.get("tenancy_id") or "").strip()
+    amount_raw = (request.form.get("amount") or "").strip()
+    due_date = (request.form.get("due_date") or "").strip()
+
+    if not tenancy_id or not due_date:
+        flash("Kontrak penghuni dan tanggal jatuh tempo wajib diisi.", "error")
+        return redirect(url_for("owner.payments"))
+
+    try:
+        date.fromisoformat(due_date)
+    except ValueError:
+        flash("Format tanggal jatuh tempo tidak valid.", "error")
+        return redirect(url_for("owner.payments"))
+
+    try:
+        rows = (
+            db.table("tenancies")
+            .select("id, room_id, status")
+            .eq("id", tenancy_id)
+            .eq("status", "active")
+            .limit(1)
+            .execute()
+            .data
+            or []
+        )
+        if not rows:
+            flash("Kontrak penghuni tidak ditemukan atau sudah tidak aktif.", "error")
+            return redirect(url_for("owner.payments"))
+
+        hydrated = hydrate_tenancies(db, rows)[0]
+        room_price = (hydrated.get("rooms") or {}).get("price") or 0
+        try:
+            amount = (
+                parse_finite_float(amount_raw, min_value=0.0, strictly_greater=True)
+                if amount_raw
+                else parse_finite_float(str(room_price), min_value=0.0, strictly_greater=True)
+            )
+        except (TypeError, ValueError):
+            flash("Nominal tagihan harus berupa angka valid lebih dari 0.", "error")
+            return redirect(url_for("owner.payments"))
+
+        db.table("invoices").insert(
+            {
+                "tenancy_id": tenancy_id,
+                "amount": amount,
+                "due_date": due_date,
+                "status": "unpaid",
+            }
+        ).execute()
+        flash("Tagihan baru berhasil diterbitkan.", "success")
+    except Exception:
+        current_app.logger.exception("Gagal membuat tagihan baru untuk tenancy %s", tenancy_id)
+        flash("Gagal membuat tagihan baru. Silakan coba lagi.", "error")
+    return redirect(url_for("owner.payments"))
 
 
 @owner_bp.route("/payments/<invoice_id>/verify", methods=["POST"])

@@ -34,7 +34,7 @@
         </span>
       </div>
 
-      <form method="POST" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
+      <form method="POST" enctype="multipart/form-data" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <input type="hidden" name="action" value="create">
 
@@ -79,10 +79,16 @@
           </button>
         </div>
 
-        <div class="sm:col-span-2 lg:col-span-5 space-y-1">
+        <div class="sm:col-span-2 lg:col-span-3 space-y-1">
           <label class="block text-xs font-semibold text-slate-600">Catatan Fasilitas</label>
           <input type="text" name="notes" placeholder="AC, kamar mandi dalam, WiFi, balkon..."
                  class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20">
+        </div>
+
+        <div class="sm:col-span-2 lg:col-span-2 space-y-1">
+          <label class="block text-xs font-semibold text-slate-600">Foto Kamar <span class="font-normal text-slate-400">(PNG/JPG/WEBP, maks. 5 MB)</span></label>
+          <input type="file" name="photo" accept="image/png,image/jpeg,image/webp"
+                 class="w-full rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-600 file:mr-3 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100 focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20">
         </div>
       </form>
     </section>
@@ -96,53 +102,73 @@
 
       <div class="divide-y divide-slate-100">
         {% for r in rooms %}
-          <form method="POST" class="p-4 sm:px-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 items-center hover:bg-slate-50/70 transition-colors">
+          <form method="POST" enctype="multipart/form-data" class="p-4 sm:px-5 space-y-3 hover:bg-slate-50/70 transition-colors">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <input type="hidden" name="action" value="update">
             <input type="hidden" name="room_id" value="{{ r.id }}">
 
-            <div class="lg:col-span-2">
-              <label class="block lg:hidden text-[11px] font-semibold text-slate-500 mb-1">Nama</label>
-              <input type="text" name="name" value="{{ r.name }}"
-                     class="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20">
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 items-center">
+              <div class="lg:col-span-2 flex items-center gap-2.5">
+                {% if r.photo_url %}
+                  <img src="{{ r.photo_url }}" alt="Foto {{ r.name }}" class="w-11 h-11 rounded-lg object-cover border border-slate-200 shrink-0">
+                {% else %}
+                  <div class="w-11 h-11 rounded-lg bg-slate-100 border border-slate-200/70 flex items-center justify-center text-slate-400 shrink-0" title="Belum ada foto">
+                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                    </svg>
+                  </div>
+                {% endif %}
+                <div class="flex-1 min-w-0">
+                  <label class="block lg:hidden text-[11px] font-semibold text-slate-500 mb-1">Nama</label>
+                  <input type="text" name="name" value="{{ r.name }}"
+                         class="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20">
+                </div>
+              </div>
+
+              <div class="lg:col-span-2">
+                <label class="block lg:hidden text-[11px] font-semibold text-slate-500 mb-1">Kategori</label>
+                <select name="category"
+                        class="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20">
+                  <option value="biasa" {{ 'selected' if r.category == 'biasa' }}>Biasa</option>
+                  <option value="eksklusif" {{ 'selected' if r.category == 'eksklusif' }}>Eksklusif</option>
+                </select>
+              </div>
+
+              <div class="lg:col-span-2">
+                <label class="block lg:hidden text-[11px] font-semibold text-slate-500 mb-1">Harga / Bln</label>
+                <input type="number" name="price" value="{{ r.price }}"
+                       class="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20">
+              </div>
+
+              <div class="lg:col-span-2">
+                <label class="block lg:hidden text-[11px] font-semibold text-slate-500 mb-1">Status</label>
+                <select name="status"
+                        class="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20">
+                  <option value="available" {{ 'selected' if r.status == 'available' }}>Kosong</option>
+                  <option value="occupied" {{ 'selected' if r.status == 'occupied' }}>Terisi</option>
+                  <option value="maintenance" {{ 'selected' if r.status == 'maintenance' }}>Renovasi</option>
+                </select>
+              </div>
+
+              <div class="lg:col-span-3">
+                <label class="block lg:hidden text-[11px] font-semibold text-slate-500 mb-1">Catatan</label>
+                <input type="text" name="notes" value="{{ r.notes or '' }}" placeholder="Catatan fasilitas"
+                       class="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20">
+              </div>
+
+              <div class="lg:col-span-1 flex justify-end">
+                <button type="submit"
+                        class="w-full lg:w-auto bg-slate-900 hover:bg-emerald-700 text-white rounded-lg text-xs font-semibold py-2 px-3 transition-colors">
+                  Update
+                </button>
+              </div>
             </div>
 
-            <div class="lg:col-span-2">
-              <label class="block lg:hidden text-[11px] font-semibold text-slate-500 mb-1">Kategori</label>
-              <select name="category"
-                      class="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20">
-                <option value="biasa" {{ 'selected' if r.category == 'biasa' }}>Biasa</option>
-                <option value="eksklusif" {{ 'selected' if r.category == 'eksklusif' }}>Eksklusif</option>
-              </select>
-            </div>
-
-            <div class="lg:col-span-2">
-              <label class="block lg:hidden text-[11px] font-semibold text-slate-500 mb-1">Harga / Bln</label>
-              <input type="number" name="price" value="{{ r.price }}"
-                     class="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20">
-            </div>
-
-            <div class="lg:col-span-2">
-              <label class="block lg:hidden text-[11px] font-semibold text-slate-500 mb-1">Status</label>
-              <select name="status"
-                      class="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20">
-                <option value="available" {{ 'selected' if r.status == 'available' }}>Kosong</option>
-                <option value="occupied" {{ 'selected' if r.status == 'occupied' }}>Terisi</option>
-                <option value="maintenance" {{ 'selected' if r.status == 'maintenance' }}>Renovasi</option>
-              </select>
-            </div>
-
-            <div class="lg:col-span-3">
-              <label class="block lg:hidden text-[11px] font-semibold text-slate-500 mb-1">Catatan</label>
-              <input type="text" name="notes" value="{{ r.notes or '' }}" placeholder="Catatan fasilitas"
-                     class="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20">
-            </div>
-
-            <div class="lg:col-span-1 flex justify-end">
-              <button type="submit"
-                      class="w-full lg:w-auto bg-slate-900 hover:bg-emerald-700 text-white rounded-lg text-xs font-semibold py-2 px-3 transition-colors">
-                Update
-              </button>
+            <div class="flex flex-col sm:flex-row sm:items-center gap-2 sm:pl-[3.375rem]">
+              <label class="text-[11px] font-semibold text-slate-500 shrink-0">Ganti / Upload Foto:</label>
+              <input type="file" name="photo" accept="image/png,image/jpeg,image/webp"
+                     class="text-xs text-slate-500 file:mr-2.5 file:py-1 file:px-2.5 file:rounded-md file:border-0 file:text-[11px] file:font-semibold file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100">
+              <span class="text-[11px] text-slate-400">PNG/JPG/JPEG/WEBP, maks. 5 MB</span>
             </div>
           </form>
         {% else %}

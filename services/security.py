@@ -11,6 +11,7 @@ _RATE_LOCK = threading.Lock()
 _RATE_BUCKETS: dict[str, deque[float]] = defaultdict(deque)
 
 _ALLOWED_EXTENSIONS = {".png", ".jpg", ".jpeg", ".webp", ".pdf"}
+_ALLOWED_IMAGE_EXTENSIONS = {".png", ".jpg", ".jpeg", ".webp"}
 _MAX_HEADER_BYTES = 16
 
 
@@ -88,5 +89,28 @@ def validate_proof_file(stream: BinaryIO, filename: str) -> tuple[str, str]:
     ext_matches = ext == canonical_ext or (ext == ".jpeg" and canonical_ext == ".jpg")
     if not ext_matches:
         raise ValueError("Ekstensi file tidak cocok dengan isi file.")
+
+    return canonical_ext, content_type
+
+
+def validate_image_file(stream: BinaryIO, filename: str) -> tuple[str, str]:
+    """Validasi ekstensi dan magic bytes file gambar (PNG, JPG, JPEG, WEBP).
+
+    Mengembalikan tuple (ekstensi_aman, content_type_terverifikasi).
+    """
+    ext = os.path.splitext(filename)[1].lower()
+    if ext not in _ALLOWED_IMAGE_EXTENSIONS:
+        raise ValueError("Format foto harus PNG, JPG, JPEG, atau WEBP.")
+
+    header = stream.read(_MAX_HEADER_BYTES)
+    stream.seek(0)
+    detected = _detect_proof_mime(header)
+    if not detected or detected[0] not in _ALLOWED_IMAGE_EXTENSIONS:
+        raise ValueError("Isi file tidak sesuai format gambar yang valid.")
+
+    canonical_ext, content_type = detected
+    ext_matches = ext == canonical_ext or (ext == ".jpeg" and canonical_ext == ".jpg")
+    if not ext_matches:
+        raise ValueError("Ekstensi foto tidak cocok dengan isi file.")
 
     return canonical_ext, content_type

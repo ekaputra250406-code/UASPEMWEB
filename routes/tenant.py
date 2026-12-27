@@ -24,12 +24,13 @@ from services.security import (
     parse_finite_float,
     validate_proof_file,
 )
-from services.supabase_client import get_admin_client
+from services.supabase_client import get_admin_client, get_auth_client
 
 tenant_bp = Blueprint("tenant", __name__, url_prefix="/tenant")
 
 COMPLAINT_RATE_LIMIT = 5
 COMPLAINT_RATE_WINDOW_SECONDS = 600
+MIN_PASSWORD_LENGTH = 8
 
 
 def _fetch_complaints(db) -> list[dict]:
@@ -249,3 +250,52 @@ def payments():
         or []
     )
     return render_template("payments.html", invoices=invoices, tenancy=tenancy)
+
+
+@tenant_bp.route("/change-password", methods=["POST"])
+@role_required("tenant")
+def change_password():
+    current_password = request.form.get("current_password") or ""
+    new_password = request.form.get("new_password") or ""
+    confirm_password = request.form.get("confirm_password") or ""
+
+    if not current_password or not new_password or not confirm_password:
+        flash("Semua kolom password wajib diisi.", "error")
+        return redirect(url_for("tenant.dashboard"))
+
+    if len(new_password) < MIN_PASSWORD_LENGTH:
+        flash(f"Password baru minimal {MIN_PASSWORD_LENGTH} karakter.", "error")
+        return redirect(url_for("tenant.dashboard"))
+
+    if new_password != confirm_password:
+        flash("Konfirmasi password baru tidak cocok.", "error")
+        return redirect(url_for("tenant.dashboard"))
+
+    user = current_user() or {}
+    email = user.get("email")
+    auth_user_id = user.get("id")
+    if not email or not auth_user_id:
+        flash("Sesi tidak valid. Silakan login kembali.", "error")
+        return redirect(url_for("auth.login_tenant"))
+
+    try:
+        auth_res = get_auth_client().auth.sign_in_with_password(
+            {"email": email, "password": current_password}
+        )
+        if not getattr(auth_res, "user", None):
+            flash("Password saat ini salah.", "error")
+            return redirect(url_for("tenant.dashboard"))
+    except Exception:
+        flash("Password saat ini salah.", "error")
+        return redirect(url_for("tenant.dashboard"))
+
+    try:
+        get_admin_client().auth.admin.update_user_by_id(
+            auth_user_id, {"password": new_password}
+        )
+        flash("Password akun berhasil diperbarui.", "success")
+    except Exception:
+        current_app.logger.exception("Gagal memperbarui password penghuni %s", auth_user_id)
+        flash("Gagal memperbarui password. Silakan coba lagi.", "error")
+
+    return redirect(url_for("tenant.dashboard"))

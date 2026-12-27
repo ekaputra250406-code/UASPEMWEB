@@ -1,0 +1,304 @@
+<!doctype html>
+<html lang="id" class="scroll-smooth">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kost App — Hunian Nyaman, Aman &amp; Transparan</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Plus Jakarta Sans"', 'ui-sans-serif', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    body { font-family: 'Plus Jakarta Sans', ui-sans-serif, system-ui, -apple-system, sans-serif; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 antialiased">
+  <!-- Navbar -->
+  <header class="sticky top-0 z-30 bg-white/90 backdrop-blur border-b border-slate-200/80">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+      <a href="{{ url_for('auth.index') }}" class="flex items-center gap-2.5 shrink-0">
+        <div class="w-9 h-9 rounded-xl bg-emerald-600 text-white font-extrabold text-base flex items-center justify-center shadow-sm shadow-emerald-600/20">
+          K
+        </div>
+        <div class="leading-tight">
+          <p class="font-bold text-sm sm:text-base text-slate-900 tracking-tight">Kost App</p>
+          <p class="hidden sm:block text-[11px] text-slate-500 font-medium">Hunian Nyaman &amp; Terkelola</p>
+        </div>
+      </a>
+
+      <nav class="hidden md:flex items-center gap-6 text-sm font-medium text-slate-600">
+        <a href="#fasilitas" class="hover:text-emerald-700 transition-colors">Fasilitas</a>
+        <a href="#daftar-kamar" class="hover:text-emerald-700 transition-colors">Daftar Kamar</a>
+      </nav>
+
+      <div class="flex items-center gap-2">
+        <a href="{{ url_for('auth.login_tenant') }}"
+           class="px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs sm:text-sm font-semibold transition-colors">
+          Login Penghuni
+        </a>
+        <a href="{{ url_for('auth.login_owner') }}"
+           class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold shadow-sm shadow-emerald-600/20 transition-colors">
+          Login Pemilik
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <!-- Hero Section -->
+    <section class="relative overflow-hidden bg-white border-b border-slate-200/70">
+      <div class="pointer-events-none absolute -top-24 -right-24 w-96 h-96 rounded-full bg-emerald-100/60 blur-3xl"></div>
+      <div class="pointer-events-none absolute -bottom-24 -left-24 w-80 h-80 rounded-full bg-teal-50 blur-3xl"></div>
+
+      <div class="relative max-w-6xl mx-auto px-4 sm:px-6 py-12 sm:py-16 lg:py-20 space-y-10">
+        <div class="max-w-2xl space-y-5">
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200/70 text-emerald-700 text-xs font-semibold">
+            <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+            <span>Status Ketersediaan Real-time &middot; Lingkungan Aman &amp; Strategis</span>
+          </div>
+
+          <h1 class="text-3xl sm:text-4xl lg:text-5xl font-extrabold text-slate-900 tracking-tight leading-tight">
+            Temukan kamar kost bersih, nyaman, dan siap huni.
+          </h1>
+
+          <p class="text-sm sm:text-base text-slate-600 leading-relaxed">
+            Hunian modern dengan pengelolaan transparan, fasilitas lengkap untuk mendukung aktivitas kuliah maupun kerja, serta kemudahan pemesanan langsung melalui WhatsApp pemilik.
+          </p>
+
+          <div class="flex flex-wrap items-center gap-3 pt-1">
+            <a href="#daftar-kamar"
+               class="inline-flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold px-5 py-3 rounded-xl shadow-sm shadow-emerald-600/20 transition-colors">
+              <span>Lihat Kamar Tersedia</span>
+              <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+              </svg>
+            </a>
+            <a href="#fasilitas"
+               class="inline-flex items-center gap-2 bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-sm font-semibold px-5 py-3 rounded-xl transition-colors">
+              <span>Cek Fasilitas Bersama</span>
+            </a>
+          </div>
+        </div>
+
+        <!-- 3 Kartu Statistik Real-time -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4" aria-label="Statistik kamar real-time">
+          <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5 flex items-center justify-between gap-4">
+            <div class="space-y-1">
+              <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Total Kamar</p>
+              <p class="text-3xl font-extrabold text-slate-900 tracking-tight">{{ total_rooms }}</p>
+              <p class="text-xs text-slate-500">Unit terdaftar di sistem</p>
+            </div>
+            <div class="w-11 h-11 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center shrink-0">
+              <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
+              </svg>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-emerald-200/80 shadow-sm p-5 flex items-center justify-between gap-4">
+            <div class="space-y-1">
+              <p class="text-xs font-semibold uppercase tracking-wider text-emerald-700">Kamar Kosong</p>
+              <p class="text-3xl font-extrabold text-emerald-600 tracking-tight">{{ available_count }}</p>
+              <p class="text-xs text-emerald-700/80 font-medium">Siap langsung ditempati</p>
+            </div>
+            <div class="w-11 h-11 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+              <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5 flex items-center justify-between gap-4">
+            <div class="space-y-1">
+              <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Terisi / Maintenance</p>
+              <p class="text-3xl font-extrabold text-slate-900 tracking-tight">{{ occupied_or_maintenance_count }}</p>
+              <p class="text-xs text-slate-500">Sedang dihuni atau renovasi</p>
+            </div>
+            <div class="w-11 h-11 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
+              <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Fasilitas Bersama Kost -->
+    <section id="fasilitas" class="max-w-6xl mx-auto px-4 sm:px-6 py-12 sm:py-16 space-y-6 scroll-mt-16">
+      <div class="space-y-1.5">
+        <p class="text-xs font-semibold uppercase tracking-wider text-emerald-600">Fasilitas Bersama</p>
+        <h2 class="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">Kenyamanan utama untuk semua penghuni</h2>
+        <p class="text-sm text-slate-500 max-w-2xl">Seluruh penghuni dapat menikmati fasilitas bersama yang terawat setiap hari tanpa biaya tersembunyi.</p>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5 space-y-3 hover:border-emerald-200 transition-colors">
+          <div class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+            <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M8.111 16.404a5.5 5.5 0 017.778 0M12 20h.01m-7.08-7.071c3.904-3.905 10.236-3.905 14.141 0M1.394 9.393c5.857-5.857 15.355-5.857 21.213 0" />
+            </svg>
+          </div>
+          <div>
+            <h3 class="font-bold text-sm text-slate-900">Wi-Fi Cepat</h3>
+            <p class="text-xs text-slate-500 mt-1 leading-relaxed">Koneksi internet fiber stabil untuk belajar, rapat online, dan hiburan.</p>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5 space-y-3 hover:border-emerald-200 transition-colors">
+          <div class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+            <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 17a2 2 0 11-4 0 2 2 0 014 0zm10 0a2 2 0 11-4 0 2 2 0 014 0zM5 17H3v-6l2-5h9l4 5h3v6h-2" />
+            </svg>
+          </div>
+          <div>
+            <h3 class="font-bold text-sm text-slate-900">Parkir Motor Aman</h3>
+            <p class="text-xs text-slate-500 mt-1 leading-relaxed">Area parkir beratap dan berpagar agar kendaraan tetap rapi serta aman.</p>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5 space-y-3 hover:border-emerald-200 transition-colors">
+          <div class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+            <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
+            </svg>
+          </div>
+          <div>
+            <h3 class="font-bold text-sm text-slate-900">CCTV 24 Jam</h3>
+            <p class="text-xs text-slate-500 mt-1 leading-relaxed">Pemantauan keamanan di area gerbang, koridor utama, dan parkiran sepanjang hari.</p>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5 space-y-3 hover:border-emerald-200 transition-colors">
+          <div class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+            <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m8.66-9h-1M4.34 12h-1m15.07 6.07l-.7-.7M6.34 6.34l-.7-.7m12.73 0l-.7.7M6.34 17.66l-.7.7M12 8a4 4 0 100 8 4 4 0 000-8z" />
+            </svg>
+          </div>
+          <div>
+            <h3 class="font-bold text-sm text-slate-900">Air Bersih &amp; Listrik</h3>
+            <p class="text-xs text-slate-500 mt-1 leading-relaxed">Suplai air bersih lancar setiap saat dengan lingkungan bersih dan sirkulasi udara baik.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Daftar Kamar, Fasilitas & Foto -->
+    <section id="daftar-kamar" class="max-w-6xl mx-auto px-4 sm:px-6 pb-16 sm:pb-20 space-y-6 scroll-mt-16">
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+        <div class="space-y-1.5">
+          <p class="text-xs font-semibold uppercase tracking-wider text-emerald-600">Pilihan Kamar</p>
+          <h2 class="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">Daftar Kamar, Fasilitas &amp; Foto</h2>
+          <p class="text-sm text-slate-500">Pilih kamar yang sesuai kebutuhan Anda dan hubungi pemilik langsung via WhatsApp.</p>
+        </div>
+        <span class="inline-flex items-center self-start sm:self-auto px-3 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/70">
+          {{ available_count }} Tersedia dari {{ total_rooms }} Kamar
+        </span>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+        {% for r in rooms %}
+          <article class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden flex flex-col hover:border-emerald-200 transition-colors">
+            <!-- Foto Kamar / Placeholder -->
+            <div class="relative aspect-[16/10] bg-slate-100 overflow-hidden">
+              {% if r.photo_url %}
+                <img src="{{ r.photo_url }}"
+                     alt="Foto Kamar {{ r.name }}"
+                     loading="lazy"
+                     class="w-full h-full object-cover">
+              {% else %}
+                <div class="w-full h-full bg-gradient-to-br from-emerald-50 via-slate-50 to-teal-50 flex flex-col items-center justify-center gap-2 text-emerald-700/60">
+                  <svg class="w-10 h-10" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M3 10.5L12 3l9 7.5M5 9.5V19a1 1 0 001 1h12a1 1 0 001-1V9.5M9 20v-6h6v6" />
+                  </svg>
+                  <span class="text-xs font-medium text-slate-500">Foto kamar belum diunggah</span>
+                </div>
+              {% endif %}
+
+              <!-- Badge Status di pojok foto -->
+              <div class="absolute top-3 right-3">
+                {% if r.status == 'available' %}
+                  <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-600 text-white shadow-sm">
+                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-200"></span>Tersedia
+                  </span>
+                {% elif r.status == 'occupied' %}
+                  <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-500 text-white shadow-sm">
+                    <span class="w-1.5 h-1.5 rounded-full bg-amber-100"></span>Terisi
+                  </span>
+                {% else %}
+                  <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-700 text-white shadow-sm">
+                    Maintenance
+                  </span>
+                {% endif %}
+              </div>
+            </div>
+
+            <!-- Konten Kartu -->
+            <div class="p-5 flex-1 flex flex-col justify-between gap-4">
+              <div class="space-y-2.5">
+                <div class="flex items-center justify-between gap-2">
+                  <h3 class="font-bold text-lg text-slate-900">{{ r.name }}</h3>
+                  <span class="inline-flex items-center px-2.5 py-0.5 rounded-md text-[11px] font-semibold capitalize {{ 'bg-emerald-50 text-emerald-700 border border-emerald-200/60' if r.category == 'eksklusif' else 'bg-slate-100 text-slate-600' }}">
+                    {{ r.category }}
+                  </span>
+                </div>
+
+                <p class="text-xl font-extrabold text-emerald-700 tracking-tight">
+                  Rp {{ "{:,.0f}".format(r.price or 0).replace(",", ".") }}<span class="text-xs font-medium text-slate-500"> / bulan</span>
+                </p>
+
+                <p class="text-xs text-slate-600 leading-relaxed">
+                  {{ r.notes or 'Fasilitas standar kamar nyaman dengan akses fasilitas bersama kost.' }}
+                </p>
+              </div>
+
+              {% if r.status == 'available' and r.wa_booking_link %}
+                <a href="{{ r.wa_booking_link }}"
+                   target="_blank"
+                   rel="noopener"
+                   class="inline-flex items-center justify-center gap-2 w-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold py-2.5 px-4 rounded-xl shadow-sm shadow-emerald-600/20 transition-colors">
+                  <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M8 10h.01M12 10h.01M16 10h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
+                  </svg>
+                  <span>Pesan via WhatsApp</span>
+                </a>
+              {% else %}
+                <div class="w-full text-center text-xs font-semibold py-2.5 px-4 rounded-xl bg-slate-100 text-slate-500">
+                  {{ 'Sedang Terisi' if r.status == 'occupied' else 'Dalam Perbaikan' }}
+                </div>
+              {% endif %}
+            </div>
+          </article>
+        {% else %}
+          <div class="col-span-full bg-white rounded-2xl border border-slate-200/80 shadow-sm p-12 text-center space-y-2">
+            <p class="text-sm font-semibold text-slate-600">Belum ada data kamar yang ditampilkan.</p>
+            <p class="text-xs text-slate-400">Silakan hubungi pemilik atau masuk ke portal pemilik untuk menambahkan kamar.</p>
+          </div>
+        {% endfor %}
+      </div>
+    </section>
+  </main>
+
+  <!-- Footer -->
+  <footer class="bg-white border-t border-slate-200/80 py-6">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500">
+      <p>&copy; Kost App &mdash; Sistem Informasi &amp; Manajemen Kos.</p>
+      <div class="flex items-center gap-4 font-medium">
+        <a href="{{ url_for('auth.login_tenant') }}" class="hover:text-emerald-700 transition-colors">Portal Penghuni</a>
+        <a href="{{ url_for('auth.login_owner') }}" class="hover:text-emerald-700 transition-colors">Portal Pemilik</a>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>
